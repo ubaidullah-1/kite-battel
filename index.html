@@ -1,0 +1,1265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>Basant Kite Battle - بسنت پتنگ بازی</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      overflow: hidden;
+      touch-action: none;
+      background: linear-gradient(180deg, #4a90d9 0%, #f4a460 50%, #ff6b35 100%);
+    }
+    #gameCanvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+    }
+    /* HUD */
+    .hud {
+      position: fixed;
+      top: 10px;
+      left: 10px;
+      right: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      z-index: 100;
+      pointer-events: none;
+    }
+    .hud-panel {
+      background: rgba(0, 0, 0, 0.7);
+      backdrop-filter: blur(10px);
+      border-radius: 15px;
+      padding: 10px 15px;
+      color: white;
+      pointer-events: auto;
+    }
+    .title {
+      font-size: clamp(14px, 4vw, 24px);
+      font-weight: bold;
+      background: linear-gradient(45deg, #ffd700, #ff6b35);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .score-panel {
+      text-align: right;
+    }
+    .score {
+      font-size: clamp(20px, 5vw, 32px);
+      font-weight: bold;
+      color: #ffd700;
+    }
+    .combo {
+      font-size: clamp(12px, 3vw, 16px);
+      color: #ff6b35;
+    }
+    .wind-indicator {
+      font-size: clamp(10px, 2.5vw, 14px);
+      color: #87ceeb;
+      margin-top: 5px;
+    }
+    /* Mobile Controls */
+    .controls {
+      position: fixed;
+      bottom: 20px;
+      left: 0;
+      right: 0;
+      display: flex;
+      justify-content: space-between;
+      padding: 0 20px;
+      z-index: 100;
+    }
+    .dpad {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      grid-template-rows: repeat(3, 1fr);
+      gap: 5px;
+      width: clamp(120px, 30vw, 160px);
+      height: clamp(120px, 30vw, 160px);
+    }
+    .dpad-btn {
+      background: rgba(255, 255, 255, 0.3);
+      backdrop-filter: blur(5px);
+      border: 2px solid rgba(255, 255, 255, 0.5);
+      border-radius: 10px;
+      color: white;
+      font-size: clamp(18px, 5vw, 28px);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.1s;
+    }
+    .dpad-btn:active, .dpad-btn.active {
+      background: rgba(255, 215, 0, 0.6);
+      transform: scale(0.95);
+    }
+    .dpad-btn.up { grid-column: 2; grid-row: 1; }
+    .dpad-btn.left { grid-column: 1; grid-row: 2; }
+    .dpad-btn.center { grid-column: 2; grid-row: 2; background: transparent; border: none; }
+    .dpad-btn.right { grid-column: 3; grid-row: 2; }
+    .dpad-btn.down { grid-column: 2; grid-row: 3; }
+    .reel-controls {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .reel-btn {
+      background: linear-gradient(135deg, rgba(255, 107, 53, 0.8), rgba(255, 165, 0, 0.8));
+      backdrop-filter: blur(5px);
+      border: 2px solid rgba(255, 255, 255, 0.5);
+      border-radius: 15px;
+      color: white;
+      font-size: clamp(12px, 3vw, 16px);
+      font-weight: bold;
+      padding: 15px 20px;
+      cursor: pointer;
+      transition: all 0.1s;
+      text-align: center;
+      min-width: clamp(80px, 25vw, 120px);
+    }
+    .reel-btn:active, .reel-btn.active {
+      transform: scale(0.95);
+      background: linear-gradient(135deg, rgba(255, 215, 0, 0.9), rgba(255, 140, 0, 0.9));
+    }
+    .reel-btn.out {
+      background: linear-gradient(135deg, rgba(0, 191, 255, 0.8), rgba(30, 144, 255, 0.8));
+    }
+    /* Bo Kata Overlay */
+    .bo-kata-overlay {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%) scale(0);
+      font-size: clamp(40px, 15vw, 100px);
+      font-weight: bold;
+      color: #ffd700;
+      text-shadow: 3px 3px 0 #ff6b35, 6px 6px 0 rgba(0,0,0,0.3);
+      z-index: 200;
+      pointer-events: none;
+      opacity: 0;
+      transition: all 0.3s ease-out;
+    }
+    .bo-kata-overlay.show {
+      transform: translate(-50%, -50%) scale(1);
+      opacity: 1;
+      animation: boKata 1.5s ease-out forwards;
+    }
+    @keyframes boKata {
+      0% { transform: translate(-50%, -50%) scale(0.5); opacity: 0; }
+      20% { transform: translate(-50%, -50%) scale(1.2); opacity: 1; }
+      40% { transform: translate(-50%, -50%) scale(1); }
+      100% { transform: translate(-50%, -50%) scale(1.5); opacity: 0; }
+    }
+    /* Restart Button */
+    .restart-btn {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      background: linear-gradient(135deg, #ffd700, #ff6b35);
+      border: none;
+      border-radius: 20px;
+      color: white;
+      font-size: clamp(18px, 5vw, 28px);
+      font-weight: bold;
+      padding: 20px 40px;
+      cursor: pointer;
+      z-index: 300;
+      display: none;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+    }
+    .restart-btn:hover {
+      transform: translate(-50%, -50%) scale(1.05);
+    }
+    /* Music Panel */
+    .music-panel {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(0, 0, 0, 0.7);
+      backdrop-filter: blur(10px);
+      border-radius: 20px;
+      padding: 10px 15px;
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .music-btn {
+      background: rgba(255, 255, 255, 0.2);
+      border: none;
+      border-radius: 50%;
+      width: 40px;
+      height: 40px;
+      color: white;
+      font-size: 18px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .music-btn:hover, .music-btn.active {
+      background: rgba(255, 215, 0, 0.5);
+    }
+    @media (max-width: 600px) {
+      .music-panel {
+        bottom: auto;
+        top: 60px;
+        padding: 8px 12px;
+      }
+      
+      .music-btn {
+        width: 32px;
+        height: 32px;
+        font-size: 14px;
+      }
+    }
+    /* Hide controls on desktop */
+    @media (min-width: 769px) {
+      .controls {
+        opacity: 0.3;
+      }
+      .controls:hover {
+        opacity: 1;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="gameCanvas"></canvas>
+  <!-- HUD -->
+  <div class="hud">
+    <div class="hud-panel">
+      <div class="title">🪁 Basant Kite Battle</div>
+    </div>
+    <div class="hud-panel score-panel">
+      <div class="score" id="score">0</div>
+      <div class="combo" id="combo"></div>
+      <div class="wind-indicator" id="wind">Wind: →</div>
+    </div>
+  </div>
+  <!-- Mobile Controls -->
+  <div class="controls">
+    <div class="dpad">
+      <button class="dpad-btn up" data-dir="up">▲</button>
+      <button class="dpad-btn left" data-dir="left">◄</button>
+      <div class="dpad-btn center">🪁</div>
+      <button class="dpad-btn right" data-dir="right">►</button>
+      <button class="dpad-btn down" data-dir="down">▼</button>
+    </div>
+    <div class="reel-controls">
+      <button class="reel-btn out" id="reelOut">🪁 REEL OUT</button>
+      <button class="reel-btn" id="reelIn">🎣 REEL IN</button>
+    </div>
+  </div>
+  <!-- Bo Kata Overlay -->
+  <div class="bo-kata-overlay" id="boKata">BO KATA! 🎉</div>
+  <!-- Restart Button -->
+  <button class="restart-btn" id="restartBtn">🔄 Play Again</button>
+  <!-- Music Panel -->
+  <div class="music-panel">
+    <button class="music-btn" id="playPause">▶</button>
+    <button class="music-btn" id="song1">1</button>
+    <button class="music-btn" id="song2">2</button>
+    <button class="music-btn" id="song3">3</button>
+    <button class="music-btn" id="song4">4</button>
+  </div>
+  <script>
+    // ========== GAME SETUP ==========
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    function resizeCanvas() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    resizeCanvas();
+    window.addEventListener('resize', resizeCanvas);
+    // ========== AUDIO SYSTEM ==========
+    let audioCtx = null;
+    function initAudio() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+    }
+    function playDrum() {
+      if (!audioCtx) return;
+      
+      // Deep drum hit
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(80, audioCtx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(40, audioCtx.currentTime + 0.2);
+      gain.gain.setValueAtTime(1, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.5);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + 0.5);
+      // High hit
+      const osc2 = audioCtx.createOscillator();
+      const gain2 = audioCtx.createGain();
+      osc2.type = 'triangle';
+      osc2.frequency.setValueAtTime(200, audioCtx.currentTime);
+      osc2.frequency.exponentialRampToValueAtTime(100, audioCtx.currentTime + 0.1);
+      gain2.gain.setValueAtTime(0.5, audioCtx.currentTime);
+      gain2.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.3);
+      osc2.connect(gain2);
+      gain2.connect(audioCtx.destination);
+      osc2.start();
+      osc2.stop(audioCtx.currentTime + 0.3);
+    }
+    function playBoKata() {
+      if (!audioCtx) return;
+      
+      // Shout effect
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(300, audioCtx.currentTime);
+      osc.frequency.linearRampToValueAtTime(500, audioCtx.currentTime + 0.1);
+      osc.frequency.linearRampToValueAtTime(200, audioCtx.currentTime + 0.3);
+      gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.4);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + 0.4);
+    }
+    function playFriction() {
+      if (!audioCtx) return;
+      
+      const noise = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      noise.type = 'sawtooth';
+      noise.frequency.setValueAtTime(800 + Math.random() * 400, audioCtx.currentTime);
+      gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.1);
+      noise.connect(gain);
+      gain.connect(audioCtx.destination);
+      noise.start();
+      noise.stop(audioCtx.currentTime + 0.1);
+    }
+    // Music system
+    let musicOsc = null;
+    let musicGain = null;
+    let isPlaying = false;
+    let currentSong = 0;
+    const songFreqs = [220, 262, 294, 330];
+    function toggleMusic() {
+      initAudio();
+      if (isPlaying) {
+        stopMusic();
+      } else {
+        playMusic();
+      }
+    }
+    function playMusic() {
+      if (!audioCtx) return;
+      stopMusic();
+      
+      musicOsc = audioCtx.createOscillator();
+      musicGain = audioCtx.createGain();
+      const filter = audioCtx.createBiquadFilter();
+      
+      musicOsc.type = 'sine';
+      musicOsc.frequency.value = songFreqs[currentSong];
+      filter.type = 'lowpass';
+      filter.frequency.value = 800;
+      musicGain.gain.value = 0.15;
+      
+      musicOsc.connect(filter);
+      filter.connect(musicGain);
+      musicGain.connect(audioCtx.destination);
+      musicOsc.start();
+      isPlaying = true;
+      
+      document.getElementById('playPause').textContent = '⏸';
+      
+      // Melody
+      playMelody();
+    }
+    function playMelody() {
+      if (!isPlaying || !musicOsc) return;
+      const notes = [1, 1.125, 1.25, 1.33, 1.5, 1.33, 1.25, 1.125];
+      let noteIndex = 0;
+      
+      const playNote = () => {
+        if (isPlaying && musicOsc) {
+          musicOsc.frequency.setValueAtTime(songFreqs[currentSong] * notes[noteIndex], audioCtx.currentTime);
+          noteIndex = (noteIndex + 1) % notes.length;
+          setTimeout(playNote, 400);
+        }
+      };
+      playNote();
+    }
+    function stopMusic() {
+      if (musicOsc) {
+        musicOsc.stop();
+        musicOsc = null;
+      }
+      isPlaying = false;
+      document.getElementById('playPause').textContent = '▶';
+    }
+    function selectSong(index) {
+      currentSong = index;
+      document.querySelectorAll('.music-btn').forEach((btn, i) => {
+        if (i > 0) btn.classList.toggle('active', i - 1 === index);
+      });
+      if (isPlaying) {
+        playMusic();
+      }
+    }
+    // ========== GAME STATE ==========
+    let score = 0;
+    let combo = 0;
+    let gameOver = false;
+    let slowMotion = false;
+    let slowMotionTimer = 0;
+    const wind = {
+      direction: 0,
+      speed: 0.5,
+      update() {
+        this.direction += (Math.random() - 0.5) * 0.02;
+        this.speed = 0.3 + Math.sin(Date.now() * 0.001) * 0.2;
+      }
+    };
+    // ========== PLAYER KITE ==========
+    const player = {
+      x: 0,
+      y: 0,
+      vx: 0,
+      vy: 0,
+      size: 40,
+      color: 'hsl(0, 80%, 55%)',
+      stringLength: 300,
+      anchorX: 0,
+      anchorY: 0,
+      isCut: false,
+      rotation: 0,
+      
+      init() {
+        this.x = canvas.width / 2;
+        this.y = canvas.height / 3;
+        this.anchorX = canvas.width / 2;
+        this.anchorY = canvas.height + 50;
+        this.isCut = false;
+        this.vx = 0;
+        this.vy = 0;
+      },
+      
+      update(dt) {
+        if (this.isCut) {
+          this.vy += 200 * dt;
+          this.rotation += 5 * dt;
+          this.x += this.vx * dt;
+          this.y += this.vy * dt;
+          return;
+        }
+        
+        // Apply controls
+        const speed = 200;
+        if (controls.up) this.vy -= speed * dt;
+        if (controls.down) this.vy += speed * dt;
+        if (controls.left) this.vx -= speed * dt;
+        if (controls.right) this.vx += speed * dt;
+        
+        // Reel controls
+        if (controls.reelOut) this.stringLength = Math.min(500, this.stringLength + 100 * dt);
+        if (controls.reelIn) this.stringLength = Math.max(100, this.stringLength - 100 * dt);
+        
+        // Wind effect
+        this.vx += Math.cos(wind.direction) * wind.speed * 50 * dt;
+        this.vy += Math.sin(wind.direction) * wind.speed * 20 * dt;
+        
+        // Friction
+        this.vx *= 0.98;
+        this.vy *= 0.98;
+        
+        // Apply velocity
+        this.x += this.vx * dt;
+        this.y += this.vy * dt;
+        
+        // String constraint
+        const dx = this.x - this.anchorX;
+        const dy = this.y - this.anchorY;
+        const dist = Math.sqrt(dx * dx + dy * dy);
+        if (dist > this.stringLength) {
+          const ratio = this.stringLength / dist;
+          this.x = this.anchorX + dx * ratio;
+          this.y = this.anchorY + dy * ratio;
+        }
+        
+        // Boundaries
+        this.x = Math.max(this.size, Math.min(canvas.width - this.size, this.x));
+        this.y = Math.max(this.size, Math.min(canvas.height - 150, this.y));
+        
+        // Rotation based on velocity
+        this.rotation = Math.sin(Date.now() * 0.003) * 0.1 + this.vx * 0.002;
+      },
+      
+      draw(time) {
+        ctx.save();
+        ctx.translate(this.x, this.y);
+        
+        // Float effect
+        const floatY = Math.sin(time * 2) * 3;
+        ctx.translate(0, floatY);
+        ctx.rotate(this.rotation);
+        
+        const s = this.size;
+        
+        // Shadow
+        ctx.fillStyle = 'rgba(0,0,0,0.2)';
+        ctx.beginPath();
+        ctx.moveTo(0, -s);
+        ctx.lineTo(s * 0.7, 0);
+        ctx.lineTo(0, s * 0.4);
+        ctx.lineTo(-s * 0.7, 0);
+        ctx.closePath();
+        ctx.fill();
+        
+        // Kite body
+        ctx.translate(-3, -3);
+        const grad = ctx.createLinearGradient(-s, -s, s, s);
+        grad.addColorStop(0, this.color);
+        grad.addColorStop(1, 'hsl(0, 70%, 45%)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.moveTo(0, -s);
+        ctx.lineTo(s * 0.7, 0);
+        ctx.lineTo(0, s * 0.4);
+        ctx.lineTo(-s * 0.7, 0);
+        ctx.closePath();
+        ctx.fill();
+        
+        // Border
+        ctx.strokeStyle = 'hsl(0, 60%, 35%)';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        
+        // Cross pattern
+        ctx.strokeStyle = 'rgba(255,255,255,0.4)';
+        ctx.beginPath();
+        ctx.moveTo(-s * 0.6, 0);
+        ctx.lineTo(s * 0.6, 0);
+        ctx.moveTo(0, -s * 0.9);
+        ctx.lineTo(0, s * 0.35);
+        ctx.stroke();
+        
+        ctx.restore();
+        
+        // Tail
+        ctx.save();
+        ctx.translate(this.x, this.y + this.size * 0.4 + floatY);
+        ctx.strokeStyle = this.color;
+        ctx.lineWidth = 3;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        for (let i = 1; i <= 6; i++) {
+          const t = i / 6;
+          const waveX = Math.sin(time * 4 + t * 4) * (20 * t);
+          ctx.lineTo(waveX, t * this.size * 2);
+        }
+        ctx.stroke();
+        ctx.restore();
+      },
+      
+      getStringPoints() {
+        const points = [];
+        const steps = 20;
+        for (let i = 0; i <= steps; i++) {
+          const t = i / steps;
+          const x = this.anchorX + (this.x - this.anchorX) * t;
+          const sag = Math.sin(t * Math.PI) * 30;
+          const y = this.anchorY + (this.y - this.anchorY) * t + sag;
+          points.push({ x, y });
+        }
+        return points;
+      },
+      
+      drawString(time) {
+        if (this.isCut) return;
+        
+        const midX = (this.anchorX + this.x) / 2;
+        const midY = (this.anchorY + this.y) / 2;
+        const sag = 30 + Math.sin(time * 2) * 5;
+        const windOffset = Math.sin(time * 3) * wind.speed * 10;
+        
+        // Shadow
+        ctx.strokeStyle = 'rgba(0,0,0,0.2)';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(this.anchorX + 2, this.anchorY + 2);
+        ctx.quadraticCurveTo(midX + windOffset + 2, midY + sag + 2, this.x + 2, this.y + 2);
+        ctx.stroke();
+        
+        // Main string
+        const grad = ctx.createLinearGradient(this.anchorX, this.anchorY, this.x, this.y);
+        grad.addColorStop(0, '#fff');
+        grad.addColorStop(0.5, '#f0f0f0');
+        grad.addColorStop(1, '#ddd');
+        ctx.strokeStyle = grad;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(this.anchorX, this.anchorY);
+        ctx.quadraticCurveTo(midX + windOffset, midY + sag, this.x, this.y);
+        ctx.stroke();
+        
+        // Shimmer
+        ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+        ctx.lineWidth = 1;
+        ctx.setLineDash([5, 10]);
+        ctx.lineDashOffset = -time * 50;
+        ctx.beginPath();
+        ctx.moveTo(this.anchorX, this.anchorY);
+        ctx.quadraticCurveTo(midX + windOffset, midY + sag, this.x, this.y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+    };
+    // ========== ENEMY KITES ==========
+    const KITE_COLORS = [
+      'hsl(200, 80%, 55%)',
+      'hsl(120, 70%, 45%)',
+      'hsl(280, 70%, 55%)',
+      'hsl(45, 90%, 55%)',
+      'hsl(330, 80%, 55%)'
+    ];
+    class EnemyKite {
+      constructor() {
+        this.reset();
+      }
+      
+      reset() {
+        this.x = Math.random() * (canvas.width - 100) + 50;
+        this.y = Math.random() * (canvas.height * 0.5) + 50;
+        this.vx = (Math.random() - 0.5) * 50;
+        this.vy = (Math.random() - 0.5) * 30;
+        this.size = 30 + Math.random() * 15;
+        this.color = KITE_COLORS[Math.floor(Math.random() * KITE_COLORS.length)];
+        this.anchorX = this.x + (Math.random() - 0.5) * 100;
+        this.anchorY = canvas.height + 50;
+        this.stringLength = 200 + Math.random() * 150;
+        this.isCut = false;
+        this.health = 100;
+        this.rotation = 0;
+        this.cutPoint = null;
+      }
+      
+      update(dt) {
+        if (this.isCut) {
+          this.vy += 150 * dt;
+          this.rotation += 3 * dt;
+          this.x += this.vx * dt + Math.cos(wind.direction) * wind.speed * 30 * dt;
+          this.y += this.vy * dt;
+          
+          if (this.y > canvas.height + 100) {
+            this.reset();
+          }
+          return;
+        }
+        
+        // Random movement
+        this.vx += (Math.random() - 0.5) * 100 * dt;
+        this.vy += (Math.random() - 0.5) * 60 * dt;
+        
+        // Wind
+        this.vx += Math.cos(wind.direction) * wind.speed * 30 * dt;
+        this.vy += Math.sin(wind.direction) * wind.speed * 15 * dt;
+        
+        // Friction
+        this.vx *= 0.98;
+        this.vy *= 0.98;
+        
+        // Limit speed
+        const maxSpeed = 80;
+        const speed = Math.sqrt(this.vx * this.vx + this.vy * this.vy);
+        if (speed > maxSpeed) {
+          this.vx = (this.vx / speed) * maxSpeed;
+          this.vy = (this.vy / speed) * maxSpeed;
+        }
+        
+        this.x += this.vx * dt;
+        this.y += this.vy * dt;
+        
+        // String constraint
+        const dx = this.x - this.anchorX;
+        const dy = this.y - this.anchorY;
+        const dist = Math.sqrt(dx * dx + dy * dy);
+        if (dist > this.stringLength) {
+          const ratio = this.stringLength / dist;
+          this.x = this.anchorX + dx * ratio;
+          this.y = this.anchorY + dy * ratio;
+        }
+        
+        // Boundaries
+        this.x = Math.max(this.size, Math.min(canvas.width - this.size, this.x));
+        this.y = Math.max(this.size, Math.min(canvas.height * 0.7, this.y));
+        
+        this.rotation = Math.sin(Date.now() * 0.002 + this.x * 0.01) * 0.15;
+      }
+      
+      draw(time) {
+        ctx.save();
+        ctx.translate(this.x, this.y);
+        
+        const floatY = Math.sin(time * 2 + this.x * 0.01) * 3;
+        ctx.translate(0, floatY);
+        ctx.rotate(this.rotation);
+        
+        if (this.isCut) {
+          ctx.globalAlpha = Math.max(0, 1 - (this.y - canvas.height * 0.7) / (canvas.height * 0.3));
+        }
+        
+        const s = this.size;
+        
+        // Shadow
+        ctx.fillStyle = 'rgba(0,0,0,0.15)';
+        ctx.beginPath();
+        ctx.moveTo(0, -s);
+        ctx.lineTo(s * 0.7, 0);
+        ctx.lineTo(0, s * 0.4);
+        ctx.lineTo(-s * 0.7, 0);
+        ctx.closePath();
+        ctx.fill();
+        
+        // Body
+        ctx.translate(-2, -2);
+        ctx.fillStyle = this.color;
+        ctx.beginPath();
+        ctx.moveTo(0, -s);
+        ctx.lineTo(s * 0.7, 0);
+        ctx.lineTo(0, s * 0.4);
+        ctx.lineTo(-s * 0.7, 0);
+        ctx.closePath();
+        ctx.fill();
+        
+        // Pattern
+        ctx.strokeStyle = 'rgba(255,255,255,0.3)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(-s * 0.5, 0);
+        ctx.lineTo(s * 0.5, 0);
+        ctx.moveTo(0, -s * 0.8);
+        ctx.lineTo(0, s * 0.3);
+        ctx.stroke();
+        
+        ctx.restore();
+        
+        // Tail
+        ctx.save();
+        ctx.translate(this.x, this.y + this.size * 0.4 + floatY);
+        if (this.isCut) {
+          ctx.globalAlpha = Math.max(0, 1 - (this.y - canvas.height * 0.7) / (canvas.height * 0.3));
+        }
+        ctx.strokeStyle = this.color;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        for (let i = 1; i <= 5; i++) {
+          const t = i / 5;
+          const waveX = Math.sin(time * 4 + t * 4 + this.x * 0.01) * (15 * t);
+          ctx.lineTo(waveX, t * this.size * 1.5);
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
+      
+      drawString(time) {
+        if (this.isCut) {
+          // Draw falling manjha piece
+          if (this.cutPoint) {
+            ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(this.cutPoint.x, this.cutPoint.y);
+            ctx.lineTo(this.cutPoint.x + Math.sin(time * 5) * 20, this.cutPoint.y + 50);
+            ctx.stroke();
+          }
+          return;
+        }
+        
+        const midX = (this.anchorX + this.x) / 2;
+        const midY = (this.anchorY + this.y) / 2;
+        const sag = 25 + Math.sin(time * 2 + this.x * 0.01) * 5;
+        
+        ctx.strokeStyle = 'rgba(255,255,255,0.6)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(this.anchorX, this.anchorY);
+        ctx.quadraticCurveTo(midX, midY + sag, this.x, this.y);
+        ctx.stroke();
+      }
+      
+      getStringPoints() {
+        const points = [];
+        const steps = 15;
+        for (let i = 0; i <= steps; i++) {
+          const t = i / steps;
+          const x = this.anchorX + (this.x - this.anchorX) * t;
+          const sag = Math.sin(t * Math.PI) * 25;
+          const y = this.anchorY + (this.y - this.anchorY) * t + sag;
+          points.push({ x, y });
+        }
+        return points;
+      }
+    }
+    const enemies = [];
+    for (let i = 0; i < 5; i++) {
+      enemies.push(new EnemyKite());
+    }
+    // ========== SPARKS ==========
+    const sparks = [];
+    function createSparks(x, y, color) {
+      for (let i = 0; i < 15; i++) {
+        sparks.push({
+          x, y,
+          vx: (Math.random() - 0.5) * 200,
+          vy: (Math.random() - 0.5) * 200 - 100,
+          life: 1,
+          color
+        });
+      }
+    }
+    function updateSparks(dt) {
+      for (let i = sparks.length - 1; i >= 0; i--) {
+        const s = sparks[i];
+        s.x += s.vx * dt;
+        s.y += s.vy * dt;
+        s.vy += 300 * dt;
+        s.life -= dt * 2;
+        if (s.life <= 0) sparks.splice(i, 1);
+      }
+    }
+    function drawSparks() {
+      sparks.forEach(s => {
+        ctx.save();
+        ctx.globalAlpha = s.life;
+        ctx.fillStyle = s.color;
+        ctx.shadowColor = s.color;
+        ctx.shadowBlur = 10;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, 3 * s.life, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      });
+    }
+    // ========== CLOUDS ==========
+    const clouds = [];
+    for (let i = 0; i < 8; i++) {
+      clouds.push({
+        x: Math.random() * canvas.width,
+        y: Math.random() * canvas.height * 0.4,
+        size: 40 + Math.random() * 60,
+        speed: 10 + Math.random() * 20,
+        opacity: 0.5 + Math.random() * 0.4
+      });
+    }
+    function updateClouds(dt) {
+      clouds.forEach(c => {
+        c.x += c.speed * dt;
+        if (c.x > canvas.width + c.size) {
+          c.x = -c.size * 2;
+          c.y = Math.random() * canvas.height * 0.4;
+        }
+      });
+    }
+    function drawClouds() {
+      clouds.forEach(c => {
+        ctx.save();
+        ctx.globalAlpha = c.opacity;
+        ctx.fillStyle = 'rgba(255,255,255,0.9)';
+        ctx.beginPath();
+        ctx.arc(c.x, c.y, c.size * 0.5, 0, Math.PI * 2);
+        ctx.arc(c.x + c.size * 0.4, c.y - c.size * 0.1, c.size * 0.4, 0, Math.PI * 2);
+        ctx.arc(c.x + c.size * 0.8, c.y, c.size * 0.45, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      });
+    }
+    // ========== BIRDS ==========
+    const birds = [];
+    for (let i = 0; i < 6; i++) {
+      birds.push({
+        x: Math.random() * canvas.width,
+        y: 50 + Math.random() * 150,
+        speed: 30 + Math.random() * 40,
+        phase: Math.random() * Math.PI * 2
+      });
+    }
+    function updateBirds(dt) {
+      birds.forEach(b => {
+        b.x += b.speed * dt;
+        if (b.x > canvas.width + 30) {
+          b.x = -30;
+          b.y = 50 + Math.random() * 150;
+        }
+      });
+    }
+    function drawBirds(time) {
+      birds.forEach(b => {
+        ctx.save();
+        ctx.translate(b.x, b.y);
+        ctx.fillStyle = '#333';
+        const wing = Math.sin(time * 10 + b.phase) * 0.5;
+        
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 8, 4, 0, 0, Math.PI * 2);
+        ctx.fill();
+        
+        ctx.beginPath();
+        ctx.moveTo(-3, 0);
+        ctx.quadraticCurveTo(-10, -15 * wing, -20, -5 * wing);
+        ctx.quadraticCurveTo(-10, 0, -3, 0);
+        ctx.fill();
+        
+        ctx.beginPath();
+        ctx.moveTo(3, 0);
+        ctx.quadraticCurveTo(10, -15 * wing, 20, -5 * wing);
+        ctx.quadraticCurveTo(10, 0, 3, 0);
+        ctx.fill();
+        
+        ctx.restore();
+      });
+    }
+    // ========== COLLISION DETECTION ==========
+    function lineIntersection(p1, p2, p3, p4) {
+      const denom = (p4.y - p3.y) * (p2.x - p1.x) - (p4.x - p3.x) * (p2.y - p1.y);
+      if (Math.abs(denom) < 0.0001) return null;
+      
+      const ua = ((p4.x - p3.x) * (p1.y - p3.y) - (p4.y - p3.y) * (p1.x - p3.x)) / denom;
+      const ub = ((p2.x - p1.x) * (p1.y - p3.y) - (p2.y - p1.y) * (p1.x - p3.x)) / denom;
+      
+      if (ua >= 0 && ua <= 1 && ub >= 0 && ub <= 1) {
+        return {
+          x: p1.x + ua * (p2.x - p1.x),
+          y: p1.y + ua * (p2.y - p1.y)
+        };
+      }
+      return null;
+    }
+    function checkStringCollisions() {
+      if (player.isCut) return;
+      
+      const playerPoints = player.getStringPoints();
+      
+      enemies.forEach(enemy => {
+        if (enemy.isCut) return;
+        
+        const enemyPoints = enemy.getStringPoints();
+        
+        for (let i = 0; i < playerPoints.length - 1; i++) {
+          for (let j = 0; j < enemyPoints.length - 1; j++) {
+            const intersection = lineIntersection(
+              playerPoints[i], playerPoints[i + 1],
+              enemyPoints[j], enemyPoints[j + 1]
+            );
+            
+            if (intersection) {
+              // Friction effect
+              playFriction();
+              createSparks(intersection.x, intersection.y, '#ffff00');
+              
+              // Damage enemy
+              enemy.health -= 2;
+              
+              if (enemy.health <= 0) {
+                // BO KATA!
+                enemy.isCut = true;
+                enemy.cutPoint = intersection;
+                enemy.vy = -50;
+                enemy.vx = (Math.random() - 0.5) * 100;
+                
+                // Effects
+                playDrum();
+                playBoKata();
+                createSparks(intersection.x, intersection.y, '#ffd700');
+                createSparks(enemy.x, enemy.y, enemy.color);
+                
+                // Score
+                combo++;
+                score += 100 * combo;
+                updateHUD();
+                
+                // Show Bo Kata
+                showBoKata();
+                
+                // // Slow motion
+                // slowMotion = true;
+                // slowMotionTimer = 1;
+              }
+              return;
+            }
+          }
+        }
+      });
+    }
+    function showBoKata() {
+      const overlay = document.getElementById('boKata');
+      overlay.classList.remove('show');
+      void overlay.offsetWidth;
+      overlay.classList.add('show');
+    //   setTimeout(() => overlay.classList.remove('show'), 1500);
+    }
+    function updateHUD() {
+      document.getElementById('score').textContent = score;
+      document.getElementById('combo').textContent = combo > 1 ? `${combo}x COMBO!` : '';
+      
+      const windArrow = ['→', '↗', '↑', '↖', '←', '↙', '↓', '↘'][Math.round(((wind.direction + Math.PI) / (Math.PI * 2)) * 8) % 8];
+      document.getElementById('wind').textContent = `Wind: ${windArrow} ${(wind.speed * 10).toFixed(1)}`;
+    }
+    // ========== CONTROLS ==========
+    const controls = {
+      up: false,
+      down: false,
+      left: false,
+      right: false,
+      reelIn: false,
+      reelOut: false
+    };
+    // D-Pad buttons
+    document.querySelectorAll('.dpad-btn[data-dir]').forEach(btn => {
+      const dir = btn.dataset.dir;
+      
+      const start = () => { controls[dir] = true; btn.classList.add('active'); };
+      const end = () => { controls[dir] = false; btn.classList.remove('active'); };
+      
+      btn.addEventListener('touchstart', e => { e.preventDefault(); initAudio(); start(); });
+      btn.addEventListener('touchend', end);
+      btn.addEventListener('mousedown', () => { initAudio(); start(); });
+      btn.addEventListener('mouseup', end);
+      btn.addEventListener('mouseleave', end);
+    });
+    // Reel buttons
+    const reelInBtn = document.getElementById('reelIn');
+    const reelOutBtn = document.getElementById('reelOut');
+    function setupReelBtn(btn, control) {
+      const start = () => { controls[control] = true; btn.classList.add('active'); };
+      const end = () => { controls[control] = false; btn.classList.remove('active'); };
+      
+      btn.addEventListener('touchstart', e => { e.preventDefault(); initAudio(); start(); });
+      btn.addEventListener('touchend', end);
+      btn.addEventListener('mousedown', () => { initAudio(); start(); });
+      btn.addEventListener('mouseup', end);
+      btn.addEventListener('mouseleave', end);
+    }
+    setupReelBtn(reelInBtn, 'reelIn');
+    setupReelBtn(reelOutBtn, 'reelOut');
+    // Keyboard controls
+    document.addEventListener('keydown', e => {
+      initAudio();
+      if (e.key === 'ArrowUp' || e.key === 'w') controls.up = true;
+      if (e.key === 'ArrowDown' || e.key === 's') controls.down = true;
+      if (e.key === 'ArrowLeft' || e.key === 'a') controls.left = true;
+      if (e.key === 'ArrowRight' || e.key === 'd') controls.right = true;
+      if (e.key === 'q') controls.reelOut = true;
+      if (e.key === 'e') controls.reelIn = true;
+    });
+    document.addEventListener('keyup', e => {
+      if (e.key === 'ArrowUp' || e.key === 'w') controls.up = false;
+      if (e.key === 'ArrowDown' || e.key === 's') controls.down = false;
+      if (e.key === 'ArrowLeft' || e.key === 'a') controls.left = false;
+      if (e.key === 'ArrowRight' || e.key === 'd') controls.right = false;
+      if (e.key === 'q') controls.reelOut = false;
+      if (e.key === 'e') controls.reelIn = false;
+    });
+    // Mouse/touch drag
+    let isDragging = false;
+    canvas.addEventListener('mousedown', () => { isDragging = true; initAudio(); });
+    canvas.addEventListener('mouseup', () => isDragging = false);
+    canvas.addEventListener('mouseleave', () => isDragging = false);
+    canvas.addEventListener('mousemove', e => {
+      if (isDragging && !player.isCut) {
+        const rect = canvas.getBoundingClientRect();
+        const targetX = e.clientX - rect.left;
+        const targetY = e.clientY - rect.top;
+        player.vx += (targetX - player.x) * 0.1;
+        player.vy += (targetY - player.y) * 0.1;
+      }
+    });
+    canvas.addEventListener('touchstart', e => { isDragging = true; initAudio(); });
+    canvas.addEventListener('touchend', () => isDragging = false);
+    canvas.addEventListener('touchmove', e => {
+      if (isDragging && !player.isCut) {
+        const rect = canvas.getBoundingClientRect();
+        const touch = e.touches[0];
+        const targetX = touch.clientX - rect.left;
+        const targetY = touch.clientY - rect.top;
+        player.vx += (targetX - player.x) * 0.05;
+        player.vy += (targetY - player.y) * 0.05;
+      }
+    });
+    // Music controls
+    document.getElementById('playPause').addEventListener('click', toggleMusic);
+    document.getElementById('song1').addEventListener('click', () => selectSong(0));
+    document.getElementById('song2').addEventListener('click', () => selectSong(1));
+    document.getElementById('song3').addEventListener('click', () => selectSong(2));
+    document.getElementById('song4').addEventListener('click', () => selectSong(3));
+    // Restart
+    document.getElementById('restartBtn').addEventListener('click', () => {
+      player.init();
+      enemies.forEach(e => e.reset());
+      score = 0;
+      combo = 0;
+      gameOver = false;
+      document.getElementById('restartBtn').style.display = 'none';
+      updateHUD();
+    });
+    // ========== DRAW BACKGROUND ==========
+    function drawBackground(time) {
+      // Sky gradient
+      const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+      grad.addColorStop(0, 'hsl(200, 70%, 65%)');
+      grad.addColorStop(0.4, 'hsl(30, 80%, 70%)');
+      grad.addColorStop(0.7, 'hsl(25, 90%, 65%)');
+      grad.addColorStop(1, 'hsl(15, 85%, 60%)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      
+      // Sun
+      const sunX = canvas.width * 0.8;
+      const sunY = canvas.height * 0.15;
+      const sunGrad = ctx.createRadialGradient(sunX, sunY, 0, sunX, sunY, 150);
+      sunGrad.addColorStop(0, 'rgba(255, 220, 100, 0.8)');
+      sunGrad.addColorStop(0.3, 'rgba(255, 180, 50, 0.4)');
+      sunGrad.addColorStop(1, 'rgba(255, 150, 50, 0)');
+      ctx.fillStyle = sunGrad;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      
+      // Cityscape silhouette
+      ctx.fillStyle = 'rgba(50, 30, 20, 0.3)';
+      ctx.beginPath();
+      ctx.moveTo(0, canvas.height);
+      let x = 0;
+      while (x < canvas.width) {
+        const bw = 30 + Math.random() * 40;
+        const bh = 20 + Math.random() * 60;
+        ctx.lineTo(x, canvas.height - bh);
+        ctx.lineTo(x + bw, canvas.height - bh);
+        x += bw;
+      }
+      ctx.lineTo(canvas.width, canvas.height);
+      ctx.closePath();
+      ctx.fill();
+      
+      // Wind particles
+      ctx.fillStyle = 'rgba(255,255,255,0.3)';
+      for (let i = 0; i < 20; i++) {
+        const px = (i * 100 + time * wind.speed * 50 * Math.cos(wind.direction)) % canvas.width;
+        const py = (canvas.height * 0.2 + i * 40 + Math.sin(time * 2 + i) * 20) % canvas.height;
+        ctx.beginPath();
+        ctx.arc(px, py, 1.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    // ========== GAME LOOP ==========
+    let lastTime = 0;
+    function gameLoop(timestamp) {
+      let dt = (timestamp - lastTime) / 1000;
+      lastTime = timestamp;
+      
+      // Slow motion
+      if (slowMotion) {
+        dt *= 0.3;
+        slowMotionTimer -= dt / 0.3;
+        if (slowMotionTimer <= 0) {
+          slowMotion = false;
+        }
+        ctx.filter = 'saturate(1.3) contrast(1.1)';
+      } else {
+        ctx.filter = 'none';
+      }
+      
+      // Clamp dt
+      dt = Math.min(dt, 0.1);
+      
+      const time = timestamp / 1000;
+      
+      // Update
+      wind.update();
+      player.update(dt);
+      enemies.forEach(e => e.update(dt));
+      updateClouds(dt);
+      updateBirds(dt);
+      updateSparks(dt);
+      
+      if (!player.isCut) {
+        checkStringCollisions();
+      }
+      
+      // Check game over
+      if (player.y > canvas.height + 50) {
+        gameOver = true;
+        document.getElementById('restartBtn').style.display = 'block';
+      }
+      
+      // Combo decay
+      if (combo > 0 && !slowMotion) {
+        combo = Math.max(0, combo - dt * 0.5);
+        if (combo < 1) combo = 0;
+        updateHUD();
+      }
+      
+      // Draw
+      drawBackground(time);
+      drawClouds();
+      drawBirds(time);
+      
+      // Draw distant kites
+      for (let i = 0; i < 5; i++) {
+        ctx.save();
+        ctx.globalAlpha = 0.3;
+        const dx = (canvas.width * 0.2 + i * canvas.width * 0.15 + time * 10 * (i % 2 ? 1 : -1)) % canvas.width;
+        const dy = 80 + Math.sin(time + i) * 25;
+        ctx.translate(dx, dy);
+        ctx.scale(0.25, 0.25);
+        ctx.fillStyle = KITE_COLORS[i % KITE_COLORS.length];
+        ctx.beginPath();
+        ctx.moveTo(0, -20);
+        ctx.lineTo(14, 0);
+        ctx.lineTo(0, 8);
+        ctx.lineTo(-14, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+      
+      // Draw enemies
+      enemies.forEach(e => {
+        e.drawString(time);
+        e.draw(time);
+      });
+      
+      // Draw player
+      player.drawString(time);
+      player.draw(time);
+      
+      // Draw sparks
+      drawSparks();
+      
+      requestAnimationFrame(gameLoop);
+    }
+    // ========== INIT ==========
+    player.init();
+    selectSong(0);
+    updateHUD();
+    requestAnimationFrame(gameLoop);
+  </script>
+</body>
+</html>
